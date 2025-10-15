@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Juego de la Serpiente</title>
+    <style>
+        /* --- Fuentes y Base --- */
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #0d1117; /* Fondo oscuro */
+            color: #d1d5db; /* Texto claro */
+            font-family: 'Press Start 2P', cursive;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        /* --- Contenedor Principal del Juego --- */
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: #1a1f26;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 255, 136, 0.4);
+            border: 3px solid #00ff88;
+        }
+
+        /* --- Título y Puntuación --- */
+        h1 {
+            color: #00ff88;
+            font-size: clamp(1.2rem, 3vw, 2.5rem);
+            margin-bottom: 10px;
+            text-shadow: 0 0 8px rgba(0, 255, 136, 0.7);
+        }
+
+        #score {
+            font-size: clamp(0.8rem, 2vw, 1.2rem);
+            margin-bottom: 15px;
+            color: #fff;
+        }
+
+        /* --- Canvas del Juego --- */
+        canvas {
+            border: 5px solid #00ff88;
+            background-color: #21262d; /* Color del campo de juego */
+            border-radius: 8px;
+            touch-action: none; /* Previene el comportamiento táctil por defecto */
+        }
+
+        /* --- Pantalla de Mensaje (Game Over/Inicio) --- */
+        #message-box {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            z-index: 10;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        #message-box.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        #message-box h2 {
+            font-size: clamp(1.5rem, 5vw, 3rem);
+            color: #ff3864;
+            margin-bottom: 10px;
+            text-shadow: 0 0 10px #ff3864;
+        }
+
+        #message-box p {
+            font-size: clamp(0.7rem, 2vw, 1rem);
+            color: #f0f0f0;
+            margin-bottom: 20px;
+        }
+
+        /* --- Botón de Reinicio --- */
+        #restart-button {
+            background-color: #00ff88;
+            color: #1a1f26;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 1rem;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #00b35f;
+            transition: all 0.1s ease;
+        }
+
+        #restart-button:active {
+            box-shadow: 0 2px 0 #00b35f;
+            transform: translateY(3px);
+        }
+
+        /* --- Controles Táctiles (Solo visible en dispositivos pequeños) --- */
+        .controls {
+            display: none;
+            margin-top: 20px;
+            gap: 10px;
+        }
+
+        .control-button {
+            background-color: #38424a;
+            color: #00ff88;
+            border: 2px solid #00ff88;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 1.5rem;
+            cursor: pointer;
+            width: 70px;
+            height: 70px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 0 #00b35f;
+        }
+
+        .control-button:active {
+            box-shadow: none;
+            transform: translateY(4px);
+        }
+
+        /* Layout de Controles */
+        .controls-top {
+            display: flex;
+            justify-content: center;
+        }
+
+        .controls-middle {
+            display: flex;
+            justify-content: space-between;
+            width: 220px; /* Ancho para Left/Right */
+        }
+
+        .controls-bottom {
+            display: flex;
+            justify-content: center;
+        }
+
+        /* Muestra los controles en pantallas pequeñas */
+        @media (max-width: 600px) {
+            .controls {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+            }
+            .controls-middle {
+                width: 100%;
+                max-width: 220px;
+            }
+            /* Ajuste para que el canvas se adapte */
+            canvas {
+                max-width: 90vw;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <h1>SNAKE (La Serpiente)</h1>
+        <div id="score">Puntuación: 0</div>
+        <canvas id="gameCanvas"></canvas>
+
+        <div id="message-box" class="active">
+            <h2>¡Bienvenido!</h2>
+            <p>Usa las teclas de flecha para mover la serpiente y comer la comida.</p>
+            <button id="restart-button">Empezar Juego</button>
+        </div>
+
+        <!-- Controles Táctiles para Móviles -->
+        <div class="controls">
+            <div class="controls-top">
+                <button class="control-button" data-direction="UP">↑</button>
+            </div>
+            <div class="controls-middle">
+                <button class="control-button" data-direction="LEFT">←</button>
+                <button class="control-button" data-direction="RIGHT">→</button>
+            </div>
+            <div class="controls-bottom">
+                <button class="control-button" data-direction="DOWN">↓</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Configuraciones del Juego ---
+        const CANVAS_SIZE = 400; // Tamaño del canvas en píxeles
+        const TILE_COUNT = 20;   // Número de casillas por fila/columna (Grid 20x20)
+        const TILE_SIZE = CANVAS_SIZE / TILE_COUNT; // Tamaño de cada casilla (20px)
+        const GAME_SPEED = 120; // Velocidad del juego en milisegundos (más bajo = más rápido)
+        const MAX_FOOD_COUNT = 4; // Nuevo: El número de manzanas que siempre debe haber en el escenario
+
+        // --- Elementos DOM ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreDisplay = document.getElementById('score');
+        const messageBox = document.getElementById('message-box');
+        const messageHeader = messageBox.querySelector('h2');
+        const messageText = messageBox.querySelector('p');
+        const restartButton = document.getElementById('restart-button');
+        const controlButtons = document.querySelectorAll('.control-button');
+
+        // Establecer el tamaño del canvas
+        canvas.width = CANVAS_SIZE;
+        canvas.height = CANVAS_SIZE;
+
+        // --- Variables del Juego ---
+        let snake = [];
+        let foods = []; // Ahora es un array para las múltiples manzanas
+        let direction = { x: 0, y: 0 }; // Dirección actual (dx, dy)
+        let nextDirection = { x: 1, y: 0 }; // Dirección pendiente para evitar movimientos inversos
+        let score = 0;
+        let gameLoopId = null;
+        let isGameOver = true;
+
+        // --- Funciones del Juego ---
+
+        /**
+         * Inicializa o reinicia el estado del juego.
+         */
+        function initializeGame() {
+            // Posición inicial de la serpiente (en el centro del grid)
+            snake = [
+                { x: 10, y: 10 },
+                { x: 9, y: 10 },
+                { x: 8, y: 10 }
+            ];
+            direction = { x: 1, y: 0 }; // Empieza moviéndose a la derecha
+            nextDirection = { x: 1, y: 0 };
+            score = 0;
+            scoreDisplay.textContent = `Puntuación: ${score}`;
+            isGameOver = false;
+
+            foods = []; // Limpia el array de comidas
+            createInitialFoods(MAX_FOOD_COUNT); // Crea las 4 manzanas iniciales
+            
+            // Si hay un bucle anterior, lo limpia
+            if (gameLoopId) {
+                clearInterval(gameLoopId);
+            }
+            // Inicia el bucle principal del juego
+            gameLoopId = setInterval(gameTick, GAME_SPEED);
+
+            messageBox.classList.remove('active'); // Oculta la pantalla de mensaje
+        }
+
+        /**
+         * Genera una nueva posición aleatoria para una comida individual,
+         * asegurándose de que no colisione con la serpiente ni con otras comidas.
+         * @returns {Object} La nueva posición de la comida.
+         */
+        function createFood() {
+            let newFoodPos;
+            let onSnakeOrFood;
+
+            do {
+                // Genera coordenadas aleatorias dentro del grid
+                newFoodPos = {
+                    x: Math.floor(Math.random() * TILE_COUNT),
+                    y: Math.floor(Math.random() * TILE_COUNT)
+                };
+
+                // Comprueba si esta posición coincide con alguna parte de la serpiente
+                const onSnake = snake.some(segment => segment.x === newFoodPos.x && segment.y === newFoodPos.y);
+
+                // Comprueba si esta posición coincide con alguna otra comida
+                const onOtherFood = foods.some(f => f.x === newFoodPos.x && f.y === newFoodPos.y);
+
+                onSnakeOrFood = onSnake || onOtherFood;
+
+            } while (onSnakeOrFood); // Repite si la comida apareció sobre la serpiente o sobre otra comida
+
+            return newFoodPos;
+        }
+
+        /**
+         * Inicializa la cantidad deseada de alimentos.
+         * @param {number} count - Número de alimentos a generar.
+         */
+        function createInitialFoods(count) {
+            for (let i = 0; i < count; i++) {
+                foods.push(createFood());
+            }
+        }
+
+        /**
+         * Lógica principal del juego (se ejecuta en cada tick).
+         */
+        function gameTick() {
+            if (isGameOver) return;
+
+            // 1. Aplicar la dirección pendiente
+            direction = nextDirection;
+
+            // 2. Calcular la nueva cabeza de la serpiente
+            const head = snake[0];
+            const newHead = {
+                x: head.x + direction.x,
+                y: head.y + direction.y
+            };
+
+            // 3. Comprobar Colisiones
+            if (
+                checkWallCollision(newHead) ||
+                checkSelfCollision(newHead)
+            ) {
+                gameOver();
+                return;
+            }
+
+            // 4. Mover la serpiente (añadir nueva cabeza)
+            snake.unshift(newHead);
+
+            // 5. Comprobar si come alguna de las comidas
+            let foodEatenIndex = -1;
+            
+            // Buscar si la cabeza colisiona con alguna de las comidas
+            for (let i = 0; i < foods.length; i++) {
+                if (newHead.x === foods[i].x && newHead.y === foods[i].y) {
+                    foodEatenIndex = i;
+                    break;
+                }
+            }
+
+            if (foodEatenIndex !== -1) {
+                score += 10;
+                scoreDisplay.textContent = `Puntuación: ${score}`;
+                
+                // La serpiente crece (no eliminamos la cola)
+                
+                // Reemplazar la manzana comida para mantener el conteo en 4
+                foods.splice(foodEatenIndex, 1); // Elimina la manzana comida
+                foods.push(createFood()); // Añade una nueva manzana para reemplazarla
+            } else {
+                // La serpiente no come, así que eliminamos el último segmento (la cola)
+                snake.pop();
+            }
+
+            // 6. Dibujar el juego
+            drawGame();
+        }
+
+        /**
+         * Comprueba si la nueva cabeza choca con las paredes.
+         * @param {Object} head - La nueva posición de la cabeza.
+         * @returns {boolean} True si choca, false si no.
+         */
+        function checkWallCollision(head) {
+            return head.x < 0 || head.x >= TILE_COUNT || head.y < 0 || head.y >= TILE_COUNT;
+        }
+
+        /**
+         * Comprueba si la nueva cabeza choca consigo misma (excluyendo la cabeza actual).
+         * @param {Object} head - La nueva posición de la cabeza.
+         * @returns {boolean} True si choca, false si no.
+         */
+        function checkSelfCollision(head) {
+            // Comienza desde el segmento 1 (cuerpo)
+            return snake.slice(1).some(segment => segment.x === head.x && segment.y === head.y);
+        }
+
+        /**
+         * Maneja el estado de Game Over.
+         */
+        function gameOver() {
+            isGameOver = true;
+            clearInterval(gameLoopId); // Detiene el bucle
+
+            // Muestra el mensaje de Game Over
+            messageHeader.textContent = "¡Juego Terminado!";
+            messageText.innerHTML = `Tu puntuación final es: <span style="color:#00ff88; font-size:1.5em;">${score}</span>.<br>Presiona el botón para volver a jugar.`;
+            restartButton.textContent = "Volver a Jugar";
+            messageBox.classList.add('active');
+        }
+
+        /**
+         * Dibuja todos los elementos del juego en el canvas.
+         */
+        function drawGame() {
+            // 1. Limpiar el canvas
+            // Se usa color sólido para evitar el efecto de "rastro" o "desvanecimiento"
+            ctx.fillStyle = '#21262d'; // Color del fondo sólido (el mismo que en CSS)
+            ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+
+            // 2. Dibujar la Comida (Las Manzanas)
+            foods.forEach(foodItem => {
+                const x_center = foodItem.x * TILE_SIZE + TILE_SIZE / 2;
+                const y_center = foodItem.y * TILE_SIZE + TILE_SIZE / 2;
+                const radius = TILE_SIZE * 0.45; // Tamaño de la manzana
+
+                // Establecer sombra para el efecto visual
+                ctx.shadowColor = '#cc3333'; // Sombra roja para la manzana
+                ctx.shadowBlur = 10;
+
+                // Dibujar el cuerpo de la manzana (Rojo clásico)
+                ctx.fillStyle = '#cc3333';
+                ctx.beginPath();
+                ctx.arc(x_center, y_center, radius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.shadowBlur = 0; // Apagar la sombra para los detalles
+
+                // Dibujar el tallo (Marrón)
+                ctx.fillStyle = '#8b4513';
+                ctx.fillRect(x_center - 1, foodItem.y * TILE_SIZE + 2, 3, TILE_SIZE * 0.25); 
+
+                // Dibujar la hoja (Verde oscuro)
+                ctx.fillStyle = '#008000'; 
+                ctx.beginPath();
+                // Dibujo de un triángulo simple para la hoja (estilo retro)
+                ctx.moveTo(x_center + 1, foodItem.y * TILE_SIZE + 2);
+                ctx.lineTo(x_center + 6, foodItem.y * TILE_SIZE + 7);
+                ctx.lineTo(x_center + 1, foodItem.y * TILE_SIZE + 6);
+                ctx.fill();
+            });
+
+
+            // 3. Dibujar la Serpiente
+            snake.forEach((segment, index) => {
+                // Color de la cabeza (más brillante)
+                if (index === 0) {
+                    ctx.fillStyle = '#00ff88';
+                } else {
+                    // Color del cuerpo
+                    ctx.fillStyle = '#32cd32';
+                }
+                
+                // Dibujar el segmento (con un pequeño margen para el efecto de cuadrícula)
+                ctx.fillRect(
+                    segment.x * TILE_SIZE + 1,
+                    segment.y * TILE_SIZE + 1,
+                    TILE_SIZE - 2,
+                    TILE_SIZE - 2
+                );
+            });
+        }
+
+
+        // --- Manejo de Entradas (Teclado) ---
+
+        /**
+         * Maneja los eventos de pulsación de tecla para cambiar la dirección.
+         * @param {KeyboardEvent} event - El evento de teclado.
+         */
+        document.addEventListener('keydown', (event) => {
+            // Evita que la serpiente se mueva en la dirección opuesta instantáneamente
+            // (ej: de derecha a izquierda)
+            let newDx = 0;
+            let newDy = 0;
+
+            switch (event.key) {
+                case 'ArrowUp':
+                case 'w':
+                case 'W':
+                    newDx = 0; newDy = -1;
+                    break;
+                case 'ArrowDown':
+                case 's':
+                case 'S':
+                    newDx = 0; newDy = 1;
+                    break;
+                case 'ArrowLeft':
+                case 'a':
+                case 'A':
+                    newDx = -1; newDy = 0;
+                    break;
+                case 'ArrowRight':
+                case 'd':
+                case 'D':
+                    newDx = 1; newDy = 0;
+                    break;
+                default:
+                    return; // Ignora otras teclas
+            }
+
+            // Si el movimiento propuesto no es opuesto a la dirección actual
+            if (newDx !== -direction.x || newDy !== -direction.y) {
+                nextDirection = { x: newDx, y: newDy };
+            }
+
+            // Evita el desplazamiento de la página por las flechas
+            event.preventDefault();
+        });
+
+
+        // --- Manejo de Entradas (Botones Táctiles) ---
+        controlButtons.forEach(button => {
+            button.addEventListener('click', (event) => {
+                const dir = event.currentTarget.dataset.direction;
+                let newDx = 0;
+                let newDy = 0;
+
+                switch (dir) {
+                    case 'UP': newDx = 0; newDy = -1; break;
+                    case 'DOWN': newDx = 0; newDy = 1; break;
+                    case 'LEFT': newDx = -1; newDy = 0; break;
+                    case 'RIGHT': newDx = 1; newDy = 0; break;
+                }
+
+                // Aplicar la lógica de no-movimiento opuesto
+                if (newDx !== -direction.x || newDy !== -direction.y) {
+                    nextDirection = { x: newDx, y: newDy };
+                }
+            });
+        });
+
+
+        // --- Inicio ---
+
+        // Configura el botón de reinicio para que inicie el juego
+        restartButton.addEventListener('click', initializeGame);
+
+        // Dibuja el estado inicial (pantalla de bienvenida)
+        window.onload = function() {
+            // Dibuja un canvas vacío y la pantalla de inicio
+            ctx.fillStyle = '#21262d';
+            ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+            // El mensaje de bienvenida se muestra por defecto por la clase 'active'
+        };
+
+    </script>
+</body>
+</html>
